@@ -207,9 +207,22 @@
     });
     var rate = attempts ? Math.round(correct / attempts * 100) : 0;
     var pct = bank ? Math.round(solved / bank * 100) : 0;
-    var heroDesc = (activeDefs.length
-      ? activeDefs.map(function (d) { return d.name; }).join('·') + ' ' + bank.toLocaleString() + '제 탑재'
-      : '문제은행 준비 중') + ' — 즉시 채점 · 해설 · 오답노트';
+    var heroDesc;
+    if (activeDefs.length) {
+      var counts = activeDefs.map(function (d) { return subjStats(d.id).total; });
+      var names = activeDefs.map(function (d) { return d.name; });
+      var sameCount = counts.every(function (n) { return n === counts[0]; });
+      if (sameCount && activeDefs.length > 1) {
+        heroDesc = names.join('·') + ' 각 ' + counts[0].toLocaleString() + '문제 기출';
+      } else if (sameCount) {
+        heroDesc = names[0] + ' ' + counts[0].toLocaleString() + '문제 기출';
+      } else {
+        heroDesc = activeDefs.map(function (d, i) { return d.name + ' ' + counts[i].toLocaleString() + '제'; }).join(' · ') + ' 기출';
+      }
+    } else {
+      heroDesc = '문제은행 준비 중';
+    }
+    heroDesc += ' — 즉시 채점 · 해설 · 오답노트';
     var lastMock = null;
     active.forEach(function (id) {
       var m = S(id).lastMock;
