@@ -1,10 +1,15 @@
 /* =========================================================
    뷰티인 청주점 기출문제 — 정적 SPA (프레임워크 없음)
    데이터: data/{skin,hair,nail,makeup}.json
-   저장: localStorage (beautyInExam.v1)
+   저장: localStorage (beautyInExam.v1) · 월별 입장 잠금 (beautyInExam.unlockMonth)
    ========================================================= */
 (function () {
   'use strict';
+
+  /* ---------- 월별 입장 잠금 (매달 1일: 아래 두 줄만 교체) ---------- */
+  const EXAM_PASS_MONTH = '2026-12';
+  const EXAM_PASS_HASH = '7a5df5ffa0dec2228d90b8d0a0f1b0767b748b0a41314c123075b8289e4e053f'; // sha256('1010')
+  var UNLOCK_KEY = 'beautyInExam.unlockMonth';
 
   var LS_KEY = 'beautyInExam.v1';
   var CIRC = ['①', '②', '③', '④'];
@@ -1365,7 +1370,147 @@
     });
   }
 
+  /* ---------- 월별 입장 잠금 ---------- */
+  function readUnlockMonth() {
+    try { return localStorage.getItem(UNLOCK_KEY); } catch (e) { return null; }
+  }
+  function markUnlocked() {
+    try { localStorage.setItem(UNLOCK_KEY, EXAM_PASS_MONTH); } catch (e) { /* 저장 불가 환경 */ }
+  }
+  function bytesToHex(buf) {
+    var b = new Uint8Array(buf), out = '';
+    for (var i = 0; i < b.length; i++) out += ('0' + b[i].toString(16)).slice(-2);
+    return out;
+  }
+  /* 순수 JS SHA-256 (Web Crypto를 못 쓰는 비보안 로컬 HTTP 환경 폴백) */
+  function sha256HexFallback(str) {
+    function rr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    var K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var msg = [];
+    for (var i = 0; i < str.length; i++) msg.push(str.charCodeAt(i) & 0xff);
+    var bitLen = msg.length * 8;
+    msg.push(0x80);
+    while (msg.length % 64 !== 56) msg.push(0);
+    msg.push(0, 0, 0, 0);
+    msg.push((bitLen >>> 24) & 0xff, (bitLen >>> 16) & 0xff, (bitLen >>> 8) & 0xff, bitLen & 0xff);
+    var W = new Array(64);
+    for (var off = 0; off < msg.length; off += 64) {
+      for (var t = 0; t < 16; t++) W[t] = (msg[off + t * 4] << 24) | (msg[off + t * 4 + 1] << 16) | (msg[off + t * 4 + 2] << 8) | msg[off + t * 4 + 3];
+      for (t = 16; t < 64; t++) {
+        var s0 = rr(W[t - 15], 7) ^ rr(W[t - 15], 18) ^ (W[t - 15] >>> 3);
+        var s1 = rr(W[t - 2], 17) ^ rr(W[t - 2], 19) ^ (W[t - 2] >>> 10);
+        W[t] = (W[t - 16] + s0 + W[t - 7] + s1) | 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (t = 0; t < 64; t++) {
+        var S1 = rr(e, 6) ^ rr(e, 11) ^ rr(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + K[t] + W[t]) | 0;
+        var S0 = rr(a, 2) ^ rr(a, 13) ^ rr(a, 22);
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + maj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    return H.map(function (v) { return ('00000000' + (v >>> 0).toString(16)).slice(-8); }).join('');
+  }
+  function examPassMatches(code) {
+    code = String(code == null ? '' : code);
+    if (!/^\d{4}$/.test(code)) return Promise.resolve(false);
+    if (window.crypto && window.crypto.subtle && window.crypto.subtle.digest && window.TextEncoder) {
+      return window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)).then(function (buf) {
+        return bytesToHex(buf) === EXAM_PASS_HASH;
+      }).catch(function () {
+        return sha256HexFallback(code) === EXAM_PASS_HASH;
+      });
+    }
+    return Promise.resolve(sha256HexFallback(code) === EXAM_PASS_HASH);
+  }
+
+  function showGate() {
+    var gate = $('#exam-gate');
+    if (!gate) return;
+    var card = $('.gate-card', gate);
+    var form = $('#gate-form');
+    var input = $('#gate-input');
+    var err = $('#gate-err');
+    var btn = $('#gate-btn');
+    var busy = false;
+
+    document.body.classList.add('locked');
+    gate.classList.add('show');
+
+    function clearErr() {
+      err.textContent = '';
+      input.classList.remove('is-err');
+    }
+    function fail() {
+      err.textContent = '번호가 맞지 않습니다. 학원 공지에서 이번 달 입장번호를 확인해 주세요.';
+      input.classList.add('is-err');
+      card.classList.remove('shake');
+      void card.offsetWidth;
+      card.classList.add('shake');
+      input.value = '';
+      input.focus();
+    }
+    function submit() {
+      if (busy) return;
+      var code = String(input.value || '').replace(/\D/g, '').slice(0, 4);
+      if (code.length !== 4) {
+        err.textContent = '입장번호 4자리를 입력해 주세요.';
+        input.classList.add('is-err');
+        input.focus();
+        return;
+      }
+      busy = true;
+      btn.disabled = true;
+      examPassMatches(code).then(function (ok) {
+        busy = false;
+        btn.disabled = false;
+        if (ok) {
+          clearErr();
+          input.value = '';
+          markUnlocked();
+          unlockApp();
+        } else {
+          fail();
+        }
+      });
+    }
+    input.addEventListener('input', function () {
+      var digits = String(input.value || '').replace(/\D/g, '').slice(0, 4);
+      if (input.value !== digits) input.value = digits;
+      clearErr();
+      if (digits.length === 4) submit();
+    });
+    if (form) form.addEventListener('submit', function (e) { e.preventDefault(); submit(); });
+    else if (btn) btn.addEventListener('click', submit);
+    setTimeout(function () { try { input.focus(); } catch (e) {} }, 60);
+  }
+
+  function unlockApp() {
+    var gate = $('#exam-gate');
+    if (gate) { gate.classList.remove('show'); gate.setAttribute('hidden', ''); }
+    document.body.classList.remove('locked');
+    var shell = document.querySelectorAll('[data-app]');
+    for (var i = 0; i < shell.length; i++) shell[i].removeAttribute('hidden');
+    startApp();
+  }
+
   /* ---------- 시작 ---------- */
+  var appStarted = false;
   function loadAll() {
     return Promise.all(SUBJECTS.map(function (def) {
       return fetch('data/' + def.id + '.json', { cache: 'no-cache' })
@@ -1377,13 +1522,20 @@
     }));
   }
 
-  function init() {
+  function startApp() {
+    if (appStarted) return;
+    appStarted = true;
     if (!window.fetch) { document.getElementById('view').innerHTML = '<div class="narrow"><div class="card empty"><h2>브라우저를 업데이트해 주세요</h2></div></div>'; return; }
     loadAll().then(function (results) {
       SUBJECTS.forEach(function (def, i) { DATA[def.id] = prepareSubject(def, results[i]); });
       bindEvents();
       renderView();
     });
+  }
+
+  function init() {
+    if (readUnlockMonth() === EXAM_PASS_MONTH) unlockApp();
+    else showGate();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
