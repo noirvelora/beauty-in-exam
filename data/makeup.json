@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "id": "makeup",
+    "name": "메이크업",
+    "examName": "미용사(메이크업) 필기",
+    "targetCount": 1000,
+    "status": "coming_soon",
+    "note": "문제은행 준비 중입니다. questions 배열에 문항을 추가하면 학습 모드·모의고사가 자동으로 열립니다.",
+    "mock": {
+      "count": 60,
+      "minutes": 60,
+      "passScore": 60
+    }
+  },
+  "questions": []
+}
