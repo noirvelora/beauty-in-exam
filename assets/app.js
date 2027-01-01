@@ -7,8 +7,8 @@
   'use strict';
 
   /* ---------- 월별 입장 잠금 (매달 1일: 아래 두 줄만 교체) ---------- */
-  const EXAM_PASS_MONTH = '2026-12';
-  const EXAM_PASS_HASH = '7a5df5ffa0dec2228d90b8d0a0f1b0767b748b0a41314c123075b8289e4e053f'; // sha256('1010')
+  const EXAM_PASS_MONTH = '2027-01';
+  const EXAM_PASS_HASH = '2913ed7d4c8d889226fc287a5b2f0f8c60b7d553e031ca77036f2062d8d35373'; // sha256('3329')
   var UNLOCK_KEY = 'beautyInExam.unlockMonth';
 
   var LS_KEY = 'beautyInExam.v1';
